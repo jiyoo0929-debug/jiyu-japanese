@@ -275,6 +275,16 @@
   #wrongs .ex .jp { text-align: left; }
   #wrongs .ko { text-align: left; }
   a.mat { display: flex; }
+  /* 필기 PDF: 앱 안에서 전체 화면으로 열려요 */
+  #pdf-view { display: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); flex-direction: column; }
+  #pdf-view.on { display: flex; }
+  #pdf-view .top { display: flex; align-items: center; gap: 12px; padding: calc(8px + env(safe-area-inset-top)) 14px 8px; border-bottom: 1px solid var(--line); }
+  #pdf-view .top b { flex: 1; min-width: 0; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #pdf-view .top a { font-size: 13px; color: var(--muted); padding: 10px 0; white-space: nowrap; }
+  #pdf-view .body { flex: 1; position: relative; }
+  #pdf-view .wait { position: absolute; top: 40%; left: 0; right: 0; text-align: center; }
+  #pdf-view iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  body.pdf-on { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -438,6 +448,16 @@
   <div class="arrow" id="ios-overlay-arrow">⬇</div>
 </div>
 
+
+<!-- 필기 PDF 보기 -->
+<div id="pdf-view" role="dialog" aria-modal="true" aria-labelledby="pdf-title">
+  <div class="top">
+    <b id="pdf-title"></b>
+    <a id="pdf-out" target="_blank" rel="noopener">드라이브에서 열기</a>
+    <button class="btn small primary" id="pdf-close" onclick="closePdf()">닫기</button>
+  </div>
+  <div class="body" id="pdf-body"></div>
+</div>
 
 <nav class="tabbar" id="tabbar">
   <button data-go="home" class="on"><span class="ic">⌂</span>홈</button>
@@ -717,7 +737,7 @@
     $('m-list').innerHTML = me.notes.map(n => me.files[n[3]]
       ? '<div class="card" style="margin-top:10px;"><b>' + n[0] + '</b><div class="sub" style="margin:2px 0 12px;">' + n[1] + '</div><div style="display:flex; gap:8px;">' +
         '<button class="btn" style="flex:1; margin:0; text-align:center;" onclick="openDay(\'' + n[3] + '\')">문법 · 숙제</button>' +
-        '<a class="btn" style="flex:1; margin:0; text-align:center; text-decoration:none;" target="_blank" rel="noopener" href="https://drive.google.com/file/d/' + me.files[n[3]] + '/view">필기 PDF</a></div></div>'
+        '<button class="btn" style="flex:1; margin:0; text-align:center;" onclick="openPdf(\'' + n[3] + '\')">필기 PDF</button></div></div>'
       : n[2]
       ? '<a class="btn mat row" style="margin-top:10px; text-align:left;" target="_blank" rel="noopener" href="' + n[2] + '"><div>' + n[0] + '<div class="sub" style="margin:0; font-weight:400;">' + n[1] + '</div></div><span class="chev">›</span></a>'
       : '<button class="btn row" style="display:flex; margin-top:10px; text-align:left;" onclick="openDay(\'' + n[3] + '\')"><span>' + n[0] + '<span class="sub" style="display:block; margin:0; font-weight:400;">' + n[1] + '</span></span><span class="chev">›</span></button>').join('')
@@ -725,6 +745,20 @@
   }
 
   function openDay(l) { gLesson = l; show('grammar'); }
+
+  // 필기 PDF를 앱 안에서 열어요. 핸드폰의 뒤로 가기를 눌러도 닫혀요
+  function openPdf(l) {
+    const url = 'https://drive.google.com/file/d/' + me.files[l];
+    $('pdf-title').textContent = lname(l) + ' 필기';
+    $('pdf-out').href = url + '/view';
+    $('pdf-body').innerHTML = '<p class="sub wait">불러오는 중…</p><iframe title="필기 PDF" src="' + url + '/preview"></iframe>';
+    $('pdf-view').classList.add('on'); document.body.classList.add('pdf-on');
+    history.pushState({ pdf: 1 }, '');
+    $('pdf-close').focus({ preventScroll: true });
+  }
+  function hidePdf() { $('pdf-view').classList.remove('on'); document.body.classList.remove('pdf-on'); $('pdf-body').innerHTML = ''; }
+  function closePdf() { hidePdf(); if (history.state && history.state.pdf) history.back(); }
+  window.addEventListener('popstate', hidePdf);
 
   // ================= 입장 / 나가기 =================
   function enter(found) {
